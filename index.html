@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Marketplace Nearby - Local Deals at Your Fingertips</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Epic Marketplace Nearby - Find local businesses, services, and products near you">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+
+<!-- Leaflet.js for map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"/>
+
+<style>
+* {margin:0;padding:0;box-sizing:border-box;}
+
+html, body {
+    height:100%;
+    font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background:#f5f5f5;
+}
+
+body {overflow:hidden;}
+
+/* ===== MAP ===== */
+#map {
+    height:100%;
+    width:100%;
+    position:absolute;
+    top:0;
+    left:0;
+    z-index:0;
+}
+
+/* ===== HEADER ===== */
+.header {
+    position:absolute;
+    top:0;
+    left:0;
+    right:0;
+    z-index:1010;
+    background:white;
+    padding:12px 15px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+.header-top {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+}
+
+.header-top h1 {
+    font-size:20px;
+    background:linear-gradient(120deg,#4f46e5,#22c55e);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    font-weight:bold;
+}
+
+.header-buttons {
+    display:flex;
+    gap:8px;
+}
+
+.btn-icon {
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    background:#4f46e5;
+    color:white;
+    border:none;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:all 0.3s;
+    font-size:16px;
+}
+
+.btn-icon:hover {
+    transform:scale(1.1);
+    box-shadow:0 4px 12px rgba(79,70,229,0.3);
+}
+
+.search-box {
+    width:100%;
+}
+
+.search-box input {
+    width:100%;
+    padding:10px 12px;
+    border-radius:20px;
+    border:1px solid #e0e0e0;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+    font-size:14px;
+    transition:all 0.3s;
+}
+
+.search-box input:focus {
+    outline:none;
+    box-shadow:0 4px 12px rgba(79,70,229,0.2);
+    border-color:#4f46e5;
+}
+
+/* ===== BOTTOM SHEET ===== */
+.bottom-sheet {
+    position:absolute;
+    bottom:0;
+    width:100%;
+    max-height:60%;
+    background:white;
+    border-top-left-radius:25px;
+    border-top-right-radius:25px;
+    box-shadow:0 -5px 25px rgba(0,0,0,0.15);
+    z-index:1005;
+    overflow-y:auto;
+    padding:20px;
+    animation:slideUp 0.3s ease;
+    display:none;
+}
+
+.bottom-sheet.active {display:block;}
+
+@keyframes slideUp {
+    from {transform:translateY(100%);}
+    to {transform:translateY(0);}
+}
+
+.bottom-sheet h2 {
+    margin-bottom:15px;
+    font-size:18px;
+    color:#333;
+}
+
+.handle {
+    width:40px;
+    height:4px;
+    background:#ddd;
+    border-radius:2px;
+    margin:10px auto 20px;
+}
+
+/* ===== LISTING CARD ===== */
+.listing-card {
+    background:white;
+    border:1px solid #e0e0e0;
+    border-radius:15px;
+    padding:15px;
+    margin-bottom:12px;
+    transition:all 0.3s;
+    cursor:pointer;
+    position:relative;
+    overflow:hidden;
+}
+
+.listing-card:hover {
+    box-shadow:0 8px 20px rgba(0,0,0,0.12);
+    transform:translateY(-2px);
+}
+
+.listing-card.pro {
+    background:linear-gradient(120deg,#4f46e5,#22c55e);
+    color:white;
+    border:none;
+}
+
+.listing-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:start;
+    margin-bottom:10px;
+}
+
+.listing-title {
+    font-size:16px;
+    font-weight:bold;
+    flex:1;
+}
+
+.pro-badge {
+    background:gold;
+    color:black;
+    padding:4px 8px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:bold;
+    animation:glow 2s infinite;
+}
+
+@keyframes glow {
+    0%,100%{box-shadow:0 0 5px gold;}
+    50%{box-shadow:0 0 15px gold;}
+}
+
+.listing-distance {
+    font-size:12px;
+    opacity:0.8;
+    margin-top:5px;
+}
+
+.listing-category {
+    display:inline-block;
+    background:#4f46e5;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+    margin-bottom:8px;
+}
+
+.listing-card.pro .listing-category {
+    background:rgba(255,255,255,0.3);
+}
+
+.listing-description {
+    font-size:14px;
+    margin:8px 0;
+    line-height:1.4;
+    opacity:0.8;
+}
+
+.listing-footer {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:10px;
+    padding-top:10px;
+    border-top:1px solid rgba(0,0,0,0.1);
+}
+
+.rating {
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.stars {color:#ffc107;}
+
+.action-buttons {
+    display:flex;
+    gap:8px;
+}
+
+.action-btn {
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    background:#f0f0f0;
+    border:none;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:all 0.3s;
+    font-size:16px;
+}
+
+.action-btn:hover {
+    background:#4f46e5;
+    color:white;
+}
+
+/* ===== FAB (Floating Action Button) ===== */
+.fab {
+    position:absolute;
+    bottom:100px;
+    right:20px;
+    width:60px;
+    height:60px;
+    background:linear-gradient(120deg,#4f46e5,#22c55e);
+    color:white;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:32px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.3);
+    cursor:pointer;
+    transition:all 0.3s;
+    z-index:1008;
+    border:none;
+}
+
+.fab:hover {
+    transform:scale(1.1);
+    box-shadow:0 8px 25px rgba(0,0,0,0.4);
+}
+
+/* ===== FORMS ===== */
+.form-group {
+    margin-bottom:12px;
+}
+
+.form-group label {
+    display:block;
+    margin-bottom:6px;
+    font-weight:600;
+    font-size:14px;
+}
+
+input, select, textarea {
+    width:100%;
+    padding:10px 12px;
+    border:1px solid #e0e0e0;
+    border-radius:10px;
+    font-family:inherit;
+    font-size:14px;
+    transition:all 0.3s;
+}
+
+input:focus, select:focus, textarea:focus {
+    outline:none;
+    border-color:#4f46e5;
+    box-shadow:0 0 8px rgba(79,70,229,0.2);
+}
+
+textarea {
+    resize:vertical;
+    min-height:80px;
+}
+
+.button-group {
+    display:flex;
+    gap:10px;
+    margin-top:15px;
+}
+
+button {
+    flex:1;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    font-weight:600;
+    cursor:pointer;
+    transition:all 0.3s;
+    font-size:14px;
+}
+
+.btn-primary {
+    background:linear-gradient(120deg,#4f46e5,#22c55e);
+    color:white;
+}
+
+.btn-primary:hover {
+    transform:translateY(-2px);
+    box-shadow:0 4px 12px rgba(79,70,229,0.3);
+}
+
+.btn-secondary {
+    background:#f0f0f0;
+    color:#333;
+}
+
+.btn-secondary:hover {
+    background:#e0e0e0;
+}
+
+/* ===== MODAL ===== */
+.modal {
+    display:none;
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    bottom:0;
+    background:rgba(0,0,0,0.5);
+    z-index:2000;
+    animation:fadeIn 0.3s ease;
+}
+
+.modal.active {display:flex;align-items:center;justify-content:center;}
+
+@keyframes fadeIn {
+    from {opacity:0;}
+    to {opacity:1;}
+}
+
+.modal-content {
+    background:white;
+    border-radius:20px;
+    padding:25px;
+    max-width:500px;
+    width:90%;
+    max-height:80vh;
+    overflow-y:auto;
+    animation:slideInUp 0.3s ease;
+}
+
+@keyframes slideInUp {
+    from {transform:translateY(50px);opacity:0;}
+    to {transform:translateY(0);opacity:1;}
+}
+
+.modal-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.modal-header h2 {
+    font-size:20px;
+    margin:0;
+}
+
+.close-btn {
+    background:none;
+    border:none;
+    font-size:28px;
+    cursor:pointer;
+    color:#999;
+}
+
+.close-btn:hover {color:#333;}
+
+/* ===== TABS ===== */
+.tabs {
+    display:flex;
+    gap:10px;
+    margin-bottom:15px;
+    border-bottom:2px solid #e0e0e0;
+}
+
+.tab-btn {
+    background:none;
+    border:none;
+    padding:10px 15px;
+    font-weight:600;
+    color:#999;
+    cursor:pointer;
+    border-bottom:3px solid transparent;
+    transition:all 0.3s;
+}
+
+.tab-btn.active {
+    color:#4f46e5;
+    border-bottom-color:#4f46e5;
+}
+
+.tab-content {
+    display:none;
+}
+
+.tab-content.active {
+    display:block;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width:480px) {
+    .header-top h1 {font-size:18px;}
+    .btn-icon {width:32px;height:32px;font-size:14px;}
+    .bottom-sheet {max-height:70%;}
+    .listing-card {padding:12px;}
+    .fab {width:55px;height:55px;font-size:28px;}
+}
+
+.hidden {display:none !important;}
+</style>
+</head>
+<body>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- HEADER -->
+<div class="header">
+    <div class="header-top">
+        <h1>Marketplace</h1>
+        <div class="header-buttons">
+            <button class="btn-icon" onclick="toggleFilterModal()" title="Filter">
+                <i class="fas fa-sliders-h"></i>
+            </button>
+            <button class="btn-icon" onclick="toggleProfile()" title="Profile">
+                <i class="fas fa-user"></i>
+            </button>
+        </div>
+    </div>
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="🔍 Search listings..." onkeyup="filterListings(this.value)">
+    </div>
+</div>
+
+<!-- BOTTOM SHEET - LISTINGS -->
+<div class="bottom-sheet active" id="listingsSheet">
+    <div class="handle"></div>
+    <h2>📍 Nearby Listings</h2>
+    <div id="listingsContainer"></div>
+</div>
+
+<!-- FAB - ADD LISTING -->
+<button class="fab" onclick="toggleAddListing()" title="Add Listing">+</button>
+
+<!-- MODAL - ADD LISTING -->
+<div class="modal" id="addListingModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Add Listing</h2>
+            <button class="close-btn" onclick="toggleAddListing()">×</button>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('basic')">Basic Info</button>
+            <button class="tab-btn" onclick="switchTab('details')">Details</button>
+            <button class="tab-btn" onclick="switchTab('payment')">Payment</button>
+        </div>
+
+        <!-- BASIC INFO TAB -->
+        <div class="tab-content active" id="basic">
+            <div class="form-group">
+                <label>Business/Product Name *</label>
+                <input type="text" id="title" placeholder="e.g., Saola Store" required>
+            </div>
+            <div class="form-group">
+                <label>Category *</label>
+                <select id="category" required>
+                    <option value="">Select Category</option>
+                    <option value="Food & Beverages">🍔 Food & Beverages</option>
+                    <option value="Electronics">📱 Electronics</option>
+                    <option value="Fashion">👗 Fashion</option>
+                    <option value="Tutoring">📚 Tutoring</option>
+                    <option value="Services">🔧 Services</option>
+                    <option value="Real Estate">🏠 Real Estate</option>
+                    <option value="Entertainment">🎮 Entertainment</option>
+                    <option value="Health & Beauty">💄 Health & Beauty</option>
+                    <option value="Other">📦 Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Description *</label>
+                <textarea id="description" placeholder="Describe your business, product, or service..."></textarea>
+            </div>
+        </div>
+
+        <!-- DETAILS TAB -->
+        <div class="tab-content" id="details">
+            <div class="form-group">
+                <label>Contact Number</label>
+                <input type="tel" id="phone" placeholder="+263 000 000-0000">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="email" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label>Website (Optional)</label>
+                <input type="url" id="website" placeholder="https://example.com">
+            </div>
+            <div class="form-group">
+                <label>Listing Type</label>
+                <select id="listingType">
+                    <option value="Standard">Standard (Free - 7 days)</option>
+                    <option value="Premium">Premium ($2.99 - 30 days)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- PAYMENT TAB -->
+        <div class="tab-content" id="payment">
+            <div class="form-group" id="freeListingInfo">
+                <p style="background:#e8f5e9;padding:10px;border-radius:8px;color:#2e7d32;">
+                    ✅ Standard Listing is FREE and will be visible for 7 days!
+                </p>
+            </div>
+            <div class="form-group" id="premiumInfo" style="display:none;">
+                <p style="background:#fff3e0;padding:10px;border-radius:8px;color:#e65100;">
+                    ⭐ Premium Listing: $2.99 for 30 days with PRO badge and featured placement
+                </p>
+                <label>Payment Reference (if paid)</label>
+                <input type="text" id="paymentRef" placeholder="Enter payment reference">
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button class="btn-secondary" onclick="toggleAddListing()">Cancel</button>
+            <button class="btn-primary" onclick="publishListing()">Publish Listing</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL - FILTER -->
+<div class="modal" id="filterModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Filter Listings</h2>
+            <button class="close-btn" onclick="toggleFilterModal()">×</button>
+        </div>
+        <div class="form-group">
+            <label>Category</label>
+            <select id="filterCategory">
+                <option value="">All Categories</option>
+                <option value="Food & Beverages">🍔 Food & Beverages</option>
+                <option value="Electronics">📱 Electronics</option>
+                <option value="Fashion">👗 Fashion</option>
+                <option value="Tutoring">📚 Tutoring</option>
+                <option value="Services">🔧 Services</option>
+                <option value="Real Estate">🏠 Real Estate</option>
+                <option value="Entertainment">🎮 Entertainment</option>
+                <option value="Health & Beauty">💄 Health & Beauty</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Max Distance (km)</label>
+            <input type="range" id="filterDistance" min="1" max="50" value="10">
+            <p style="font-size:12px;color:#999;">Distance: <span id="distanceValue">10</span> km</p>
+        </div>
+        <div class="form-group">
+            <label>
+                <input type="checkbox" id="filterPro"> PRO Listings Only
+            </label>
+        </div>
+        <div class="button-group">
+            <button class="btn-secondary" onclick="resetFilters()">Reset</button>
+            <button class="btn-primary" onclick="applyFilters()">Apply Filters</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL - PROFILE/AUTH -->
+<div class="modal" id="profileModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Account</h2>
+            <button class="close-btn" onclick="toggleProfile()">×</button>
+        </div>
+        <div id="authContent"></div>
+    </div>
+</div>
+
+<!-- MODAL - LISTING DETAILS -->
+<div class="modal" id="detailsModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="detailTitle">Listing Details</h2>
+            <button class="close-btn" onclick="closeDetailsModal()">×</button>
+        </div>
+        <div id="detailsContent"></div>
+    </div>
+</div>
+
+<script>
+// ===== FIREBASE CONFIG =====
+const firebaseConfig = {
+  apiKey: "AIzaSyBElaR4jxZfihtz-sROcqateMoh2OiBTdo",
+  authDomain: "marketplace-app-5e7f3.firebaseapp.com",
+  projectId: "marketplace-app-5e7f3",
+  storageBucket: "marketplace-app-5e7f3.firebasestorage.app",
+  messagingSenderId: "282520811873",
+  appId: "1:282520811873:web:0a3af7a09d02c9f6196d20"
+};
+
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+// ===== GLOBAL STATE =====
+let map, userMarker;
+let allListings = [];
+let currentUser = null;
+let currentFilters = {category: '', distance: 10, proOnly: false};
+let favoriteListings = JSON.parse(localStorage.getItem('favorites')) || [];
+
+// ===== MAP INITIALIZATION =====
+function initMap() {
+    map = L.map('map').setView([0, 0], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19
+    }).addTo(map);
+
+    if(navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+            const {latitude, longitude} = pos.coords;
+            map.setView([latitude, longitude], 14);
+            userMarker = L.marker([latitude, longitude], {
+                icon: L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41]
+                })
+            }).addTo(map).bindPopup('📍 You are here').openPopup();
+        });
+    }
+}
+
+// ===== RENDER LISTINGS =====
+function renderListings() {
+    const container = document.getElementById('listingsContainer');
+    container.innerHTML = '';
+
+    let filteredListings = allListings;
+
+    // Apply filters
+    if(currentFilters.category) {
+        filteredListings = filteredListings.filter(l => l.category === currentFilters.category);
+    }
+    if(currentFilters.proOnly) {
+        filteredListings = filteredListings.filter(l => l.isPremium);
+    }
+
+    if(userMarker) {
+        const userLoc = userMarker.getLatLng();
+        filteredListings = filteredListings.filter(l => {
+            const dist = getDistance(userLoc.lat, userLoc.lng, l.lat, l.lng);
+            return dist <= currentFilters.distance;
+        });
+    }
+
+    if(filteredListings.length === 0) {
+        container.innerHTML = '<p style="text-align:center;padding:20px;color:#999;">No listings found</p>';
+        return;
+    }
+
+    filteredListings.forEach(listing => {
+        const dist = userMarker ? getDistance(userMarker.getLatLng().lat, userMarker.getLatLng().lng, listing.lat, listing.lng) : 0;
+        const isFav = favoriteListings.includes(listing.id);
+        
+        const card = document.createElement('div');
+        card.className = `listing-card ${listing.isPremium ? 'pro' : ''}`;
+        card.innerHTML = `
+            <div class="listing-header">
+                <div>
+                    <div class="listing-title">${listing.title} ${listing.isPremium ? '<span class="pro-badge">⭐ PRO</span>' : ''}</div>
+                    <span class="listing-category">${listing.category}</span>
+                </div>
+            </div>
+            <p class="listing-description">${listing.description}</p>
+            <div class="listing-distance">📍 ${dist.toFixed(1)} km away</div>
+            <div class="listing-footer">
+                <div class="rating">
+                    <span class="stars">★★★★☆</span> 4.5
+                </div>
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="toggleFavorite('${listing.id}')" title="Favorite">
+                        <i class="fas fa-heart" style="color:${isFav ? '#ff6b6b' : '#ccc'};"></i>
+                    </button>
+                    <button class="action-btn" onclick="openDetails('${listing.id}')" title="View Details">
+                        <i class="fas fa-info-circle"></i>
+                    </button>
+                    <button class="action-btn" onclick="contactListing('${listing.id}')" title="Contact">
+                        <i class="fas fa-phone"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+// ===== LOAD LISTINGS FROM FIREBASE =====
+function loadListings() {
+    db.collection("listings").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+        allListings = [];
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            allListings.push({id: doc.id, ...data});
+            
+            // Add marker to map
+            if(map) {
+                const marker = L.circleMarker([data.lat, data.lng], {
+                    radius: data.isPremium ? 8 : 6,
+                    fillColor: data.isPremium ? '#FFD700' : '#4f46e5',
+                    color: data.isPremium ? '#FFC700' : '#4f46e5',
+                    weight: 2,
+                    opacity: 0.8,
+                    fillOpacity: 0.7
+                }).addTo(map).bindPopup(`
+                    <b>${data.title}</b><br>
+                    ${data.category}<br>
+                    ${data.description.substring(0, 50)}...
+                `);
+            }
+        });
+        renderListings();
+    });
+}
+
+// ===== PUBLISH LISTING =====
+function publishListing() {
+    const title = document.getElementById('title').value;
+    const category = document.getElementById('category').value;
+    const description = document.getElementById('description').value;
+    const phone = document.getElementById('phone').value;
+    const email = document.getElementById('email').value;
+    const website = document.getElementById('website').value;
+    const listingType = document.getElementById('listingType').value;
+    const paymentRef = document.getElementById('paymentRef').value;
+
+    if(!title || !category || !description) {
+        alert('❌ Please fill in all required fields');
+        return;
+    }
+
+    let lat = 0, lng = 0;
+    if(userMarker) {
+        const loc = userMarker.getLatLng();
+        lat = loc.lat;
+        lng = loc.lng;
+    }
+
+    const listingData = {
+        title,
+        category,
+        description,
+        phone,
+        email,
+        website,
+        lat,
+        lng,
+        isPremium: listingType === 'Premium',
+        paymentReference: paymentRef || null,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdBy: currentUser ? currentUser.uid : 'anonymous',
+        views: 0,
+        rating: 4.5
+    };
+
+    db.collection("listings").add(listingData)
+        .then(() => {
+            alert('🎉 Listing Published Successfully!');
+            document.querySelectorAll('#addListingModal input, #addListingModal textarea, #addListingModal select').forEach(el => el.value = '');
+            toggleAddListing();
+        })
+        .catch(err => alert('❌ Error: ' + err.message));
+}
+
+// ===== FILTER LISTINGS =====
+function filterListings(searchTerm) {
+    const term = searchTerm.toLowerCase();
+    document.querySelectorAll('.listing-card').forEach(card => {
+        const text = card.innerText.toLowerCase();
+        card.style.display = text.includes(term) ? 'block' : 'none';
+    });
+}
+
+function toggleFilterModal() {
+    document.getElementById('filterModal').classList.toggle('active');
+}
+
+function applyFilters() {
+    currentFilters.category = document.getElementById('filterCategory').value;
+    currentFilters.distance = parseInt(document.getElementById('filterDistance').value);
+    currentFilters.proOnly = document.getElementById('filterPro').checked;
+    renderListings();
+    toggleFilterModal();
+}
+
+function resetFilters() {
+    currentFilters = {category: '', distance: 10, proOnly: false};
+    document.getElementById('filterCategory').value = '';
+    document.getElementById('filterDistance').value = 10;
+    document.getElementById('filterPro').checked = false;
+    document.getElementById('distanceValue').innerText = 10;
+    renderListings();
+}
+
+// ===== FAVORITES =====
+function toggleFavorite(listingId) {
+    const idx = favoriteListings.indexOf(listingId);
+    if(idx > -1) {
+        favoriteListings.splice(idx, 1);
+    } else {
+        favoriteListings.push(listingId);
+    }
+    localStorage.setItem('favorites', JSON.stringify(favoriteListings));
+    renderListings();
+}
+
+// ===== LISTING DETAILS =====
+function openDetails(listingId) {
+    const listing = allListings.find(l => l.id === listingId);
+    if(!listing) return;
+
+    document.getElementById('detailTitle').innerText = listing.title;
+    document.getElementById('detailsContent').innerHTML = `
+        <div style="padding:15px 0;">
+            <p><strong>Category:</strong> ${listing.category}</p>
+            <p><strong>Description:</strong></p>
+            <p>${listing.description}</p>
+            ${listing.phone ? `<p><strong>Phone:</strong> <a href="tel:${listing.phone}">${listing.phone}</a></p>` : ''}
+            ${listing.email ? `<p><strong>Email:</strong> <a href="mailto:${listing.email}">${listing.email}</a></p>` : ''}
+            ${listing.website ? `<p><strong>Website:</strong> <a href="${listing.website}" target="_blank">${listing.website}</a></p>` : ''}
+            <p><strong>Rating:</strong> ⭐ ${listing.rating || 4.5}</p>
+            <p><strong>Distance:</strong> ${userMarker ? getDistance(userMarker.getLatLng().lat, userMarker.getLatLng().lng, listing.lat, listing.lng).toFixed(1) : 'N/A'} km</p>
+            ${listing.isPremium ? '<p style="color:#FFD700;font-weight:bold;">⭐ PRO Listing</p>' : ''}
+            <div style="margin-top:20px;display:flex;gap:10px;">
+                <button class="btn-primary" onclick="contactListing('${listingId}')" style="flex:1;">
+                    <i class="fas fa-phone"></i> Call
+                </button>
+                <button class="btn-secondary" onclick="closeDetailsModal()" style="flex:1;">Close</button>
+            </div>
+        </div>
+    `;
+    document.getElementById('detailsModal').classList.add('active');
+}
+
+function closeDetailsModal() {
+    document.getElementById('detailsModal').classList.remove('active');
+}
+
+// ===== CONTACT =====
+function contactListing(listingId) {
+    const listing = allListings.find(l => l.id === listingId);
+    if(listing && listing.phone) {
+        window.location.href = `tel:${listing.phone}`;
+    } else {
+        alert('❌ No contact number available');
+    }
+}
+
+// ===== MODALS =====
+function toggleAddListing() {
+    document.getElementById('addListingModal').classList.toggle('active');
+}
+
+function toggleProfile() {
+    document.getElementById('profileModal').classList.toggle('active');
+    if(currentUser) {
+        document.getElementById('authContent').innerHTML = `
+            <div style="text-align:center;padding:20px;">
+                <p><strong>Logged in as:</strong></p>
+                <p>${currentUser.email}</p>
+                <button class="btn-secondary" style="margin-top:15px;" onclick="logOut()">Log Out</button>
+            </div>
+        `;
+    } else {
+        document.getElementById('authContent').innerHTML = `
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
+                <button class="tab-btn" onclick="switchAuthTab('register')">Register</button>
+            </div>
+            <div class="tab-content active" id="login-tab">
+                <div class="form-group">
+                    <input type="email" id="loginEmail" placeholder="Email">
+                </div>
+                <div class="form-group">
+                    <input type="password" id="loginPassword" placeholder="Password">
+                </div>
+                <button class="btn-primary" onclick="loginUser()">Login</button>
+            </div>
+            <div class="tab-content" id="register-tab">
+                <div class="form-group">
+                    <input type="email" id="registerEmail" placeholder="Email">
+                </div>
+                <div class="form-group">
+                    <input type="password" id="registerPassword" placeholder="Password">
+                </div>
+                <button class="btn-primary" onclick="registerUser()">Register</button>
+            </div>
+        `;
+    }
+}
+
+function switchAuthTab(tab) {
+    document.querySelectorAll('#profileModal .tab-btn').forEach((btn, idx) => {
+        btn.classList.remove('active');
+    });
+    document.querySelectorAll('#profileModal .tab-content').forEach(content => {
+        content.classList.remove('active');
+    });
+    
+    if(tab === 'login') {
+        document.querySelectorAll('#profileModal .tab-btn')[0].classList.add('active');
+        document.getElementById('login-tab').classList.add('active');
+    } else {
+        document.querySelectorAll('#profileModal .tab-btn')[1].classList.add('active');
+        document.getElementById('register-tab').classList.add('active');
+    }
+}
+
+function switchTab(tab) {
+    document.querySelectorAll('#addListingModal .tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('#addListingModal .tab-content').forEach(content => content.classList.remove('active'));
+    
+    document.querySelector(`#addListingModal .tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+    document.getElementById(tab).classList.add('active');
+
+    // Update payment tab visibility
+    if(tab === 'payment') {
+        const type = document.getElementById('listingType').value;
+        if(type === 'Premium') {
+            document.getElementById('freeListingInfo').style.display = 'none';
+            document.getElementById('premiumInfo').style.display = 'block';
+        } else {
+            document.getElementById('freeListingInfo').style.display = 'block';
+            document.getElementById('premiumInfo').style.display = 'none';
+        }
+    }
+}
+
+document.getElementById('filterDistance').addEventListener('input', (e) => {
+    document.getElementById('distanceValue').innerText = e.target.value;
+});
+
+document.getElementById('listingType').addEventListener('change', () => {
+    const type = document.getElementById('listingType').value;
+    if(type === 'Premium') {
+        document.getElementById('freeListingInfo').style.display = 'none';
+        document.getElementById('premiumInfo').style.display = 'block';
+    } else {
+        document.getElementById('freeListingInfo').style.display = 'block';
+        document.getElementById('premiumInfo').style.display = 'none';
+    }
+});
+
+// ===== AUTHENTICATION =====
+function loginUser() {
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    
+    auth.signInWithEmailAndPassword(email, password)
+        .then(user => {
+            currentUser = user.user;
+            alert('✅ Login successful!');
+            toggleProfile();
+        })
+        .catch(err => alert('❌ ' + err.message));
+}
+
+function registerUser() {
+    const email = document.getElementById('registerEmail').value;
+    const password = document.getElementById('registerPassword').value;
+    
+    auth.createUserWithEmailAndPassword(email, password)
+        .then(user => {
+            currentUser = user.user;
+            alert('✅ Registration successful!');
+            toggleProfile();
+        })
+        .catch(err => alert('❌ ' + err.message));
+}
+
+function logOut() {
+    auth.signOut().then(() => {
+        currentUser = null;
+        alert('✅ Logged out');
+        toggleProfile();
+    });
+}
+
+// ===== DISTANCE CALCULATION =====
+function getDistance(lat1, lon1, lat2, lon2) {
+    const toRad = x => x * Math.PI / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+    const c = 2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+}
+
+// ===== AUTH STATE LISTENER =====
+auth.onAuthStateChanged(user => {
+    currentUser = user;
+});
+
+// ===== INITIALIZE =====
+window.addEventListener('load', () => {
+    initMap();
+    	();
+});
+</script>
+
+</body>
+</html>
